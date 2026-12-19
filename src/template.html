@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HydroResearch Christmas</title>
+<style>/* Great Vibes, SIL Open Font License 1.1 — embedded so the page and exports need no font download */
+@font-face{font-family:"Great Vibes";src:url(data:font/woff2;base64,__FONT__) format("woff2");font-display:block}</style>
+<style>
+/* VOICE warm, festive, still corporate · IDEA the logo's own drop falls and a lit tree rises from its pond
+   PICTURE the logo animation itself, large · COLOUR white card on deep pine #0f2a22, tree green, berry red, gold
+   TYPE Inter for the few words around it · LAYOUT title, the card, controls, one line of notes */
+:root{color-scheme:light dark;--bg:light-dark(#f2f5f3,#0c1512);--ink:light-dark(#13201b,#e6efe9);--mute:light-dark(#566760,#9fb3aa);--line:light-dark(#d6e0db,#24342d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:980px;margin:0 auto;padding:clamp(20px,4vw,48px) 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><div class="wrap">
+
+<style>
+h1{font-size:clamp(28px,4vw,40px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
+.lead{color:var(--mute);margin:0 0 22px}
+.card{background:#fff;border-radius:18px;padding:clamp(14px,3vw,32px);box-shadow:0 1px 2px #0002,0 18px 50px #0f2a2226}
+canvas{display:block;width:100%;height:auto;aspect-ratio:840/358}
+</style>
+<h1>HydroResearch Christmas logo — preview 11</h1>
+<p class="lead">The drop falls and a glowing tree rises out of the pond; then night falls, the name fades away and a greeting lights up. It loops every 15 seconds.</p>
+<div class="card"><canvas id="c" width="840" height="358" aria-label="Animated HydroResearch logo with a Christmas tree rising from the pond"></canvas></div>
+
+<style>
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+button{min-height:44px;padding:0 18px;border-radius:10px;font:600 15px Inter,system-ui,sans-serif;cursor:pointer;border:1px solid var(--line);background:transparent;color:var(--ink)}
+button.pri{background:#1b6b3a;border-color:#1b6b3a;color:#fff}
+button:focus-visible{outline:3px solid #d4a72c;outline-offset:2px}
+.scrub{flex:1 1 220px;display:flex;align-items:center;gap:10px;color:var(--mute);font-size:14px}
+input[type=range]{flex:1;accent-color:#1b6b3a;min-height:44px}
+.notes{color:var(--mute);font-size:14px;margin-top:18px}
+</style>
+<div class="row">
+  <button class="pri" id="play">Pause</button>
+  <button id="replay">Replay</button>
+  <label class="scrub">Time <input id="t" type="range" min="0" max="15" step="0.01" value="0"><span id="tv">0.0 s</span></label>
+</div>
+<p class="notes">Preview only: built from your animated logo file. Tell me what to change (tree size or position, light colours, timing, the text colours), and once you're happy I can export it as a GIF or MP4.</p>
+</div>
+
+<script>{
+const A=__ASSETS__;
+const LETTERS=__LETTERS__; // x ranges of the 13 letters in the logo (source pixels)
+const cv=document.getElementById('c'),g=cv.getContext('2d');
+const DPR=Math.max(2,Math.min(3,devicePixelRatio||1));cv.width=840*DPR;cv.height=358*DPR;
+const W=840,H=358,T=15,NAVY=[22,28,48];
+const SURF=276,TX=752,TS=1.2; // pond surface y, tree centre x, tree scale
+const img=s=>{const i=new Image();i.src='data:image/png;base64,'+s;return i};
+const word=img(A.word),drop=img(A.drop),pond=img(A.pond);
+const off=document.createElement('canvas');off.width=700;off.height=200;const og=off.getContext('2d');
+
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const seg=(t,a,b)=>clamp((t-a)/(b-a));
+const easeIn=x=>x*x*x, easeOut=x=>1-(1-x)**3, easeInOut=x=>x<.5?4*x*x*x:1-(-2*x+2)**3/2;
+const mix=(a,b,k)=>a.map((v,i)=>Math.round(v+(b[i]-v)*k));
+const rgb=c=>`rgb(${c[0]},${c[1]},${c[2]})`;
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+
+// Glow sprites: one soft dot per colour, drawn with additive blending
+const sprite=col=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');
+  const gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'#ffffff');gr.addColorStop(.16,col);gr.addColorStop(.45,col+'55');gr.addColorStop(1,col+'00');
+  x.fillStyle=gr;x.fillRect(0,0,64,64);return c};
+const BLUES=['#2f8bff','#5cc8ff','#1d5cff','#9fe2ff','#3fa9ff'].map(sprite);
+const LIGHTS=['#ff2d55','#ffd23f','#35ff7a','#ff4fd8','#4fe3ff','#ff9a3c'];const LS=LIGHTS.map(sprite);
+const GOLD=sprite('#ffb52e'),WHITE=sprite('#dff4ff');
+const dot=(sp,x,y,r,a)=>{if(a<=0)return;g.globalAlpha=Math.min(1,a);g.drawImage(sp,x-r,y-r,r*2,r*2)};
+
+// Particle tree (tree units, base at 0, up is negative y)
+const TREE_H=200,halfW=y=>4+70*Math.pow(1-y/(TREE_H+4),1.08);
+const parts=[];
+for(let i=0;i<2300;i++){const y=Math.pow(rnd(),1.35)*TREE_H,th=rnd()*6.283,rho=Math.sqrt(rnd());
+  const z=Math.sin(th); // -1 back .. 1 front
+  parts.push({x:Math.cos(th)*halfW(y)*rho,y,z,r:.8+rnd()*1.6,s:BLUES[i%5],ph:rnd()*6.28,sp:1+rnd()*4})}
+const spiral=[];const TURNS=5.5;
+for(let i=0;i<380;i++){const u=i/379,y=4+u*(TREE_H-14),th=u*TURNS*6.283;spiral.push({u,x:Math.sin(th)*halfW(y)*1.02,y,z:Math.cos(th),c:i%LIGHTS.length})}
+const flakes=Array.from({length:30},()=>({x:rnd()*W,y:rnd()*H,s:3+rnd()*6,v:10+rnd()*18,rot:rnd()*6,vr:(rnd()-.5)*1.2,w:rnd()*6.28}));
+const stars=Array.from({length:60},()=>({x:rnd()*W,y:rnd()*SURF*.95,r:.4+rnd()*1,ph:rnd()*6.28}));
+const drops=Array.from({length:7},(_,i)=>({a:-Math.PI*(.15+.7*i/6),v:60+rnd()*50}));
+
+let NIGHT=0;
+function drawTree(t,G,lit,mirror){ // tree rises out of the water: G 0..1
+  const lift=(1-G)*(TREE_H+30); // how far it is still under water
+  g.save();g.globalCompositeOperation=NIGHT>.35?'lighter':'source-over'; // additive glow only shows on a dark sky
+  const P=(x,y)=>[TX+x*TS,(SURF+6)+(-y+lift)*TS*(mirror?-.55:1)*(mirror?-1:1)];
+  for(const p of parts){
+    const tw=.55+.45*Math.sin(t*p.sp+p.ph),a=(.35+.4*(p.z+1)/2)*tw*(mirror?.28:1)*(.55+.45*lit);
+    let X=TX+p.x*TS,Y=SURF+6+(-p.y+lift)*TS;
+    if(mirror){Y=SURF+6+(p.y-lift)*TS*.55;X+=Math.sin(Y*.18+t*2)*2.2}
+    if(!mirror&&Y>SURF+4)continue; if(mirror&&Y<SURF+6)continue;
+    dot(p.s,X,Y,p.r*TS*2.2,a);
+  }
+  // spiral garland with a chasing sparkle
+  const head=(t*.22)%1;
+  for(const q of spiral){
+    const near=Math.max(0,1-Math.abs(q.u-head)*9),front=q.z>-.25?1:.3;
+    const a=lit*front*(.55+.45*Math.sin(t*3+q.u*40))+near*lit*1.2;
+    let X=TX+q.x*TS,Y=SURF+6+(-q.y+lift)*TS;
+    if(mirror){Y=SURF+6+(q.y-lift)*TS*.55;X+=Math.sin(Y*.18+t*2)*2.2}
+    if(!mirror&&Y>SURF+4)continue; if(mirror&&Y<SURF+6)continue;
+    dot(LS[(q.c+Math.floor(t*2))%LS.length],X,Y,(3.4+near*3)*TS,a*(mirror?.3:1));
+  }
+  g.restore();
+}
+function starFlare(t,G,lit){
+  if(lit<=0||G<.98)return;
+  const x=TX,y=SURF+6-(TREE_H+8)*TS;g.save();g.globalCompositeOperation=NIGHT>.35?'lighter':'source-over';
+  const k=.8+.2*Math.sin(t*4);
+  dot(GOLD,x,y,60*k,.9*lit);dot(WHITE,x,y,16,lit);
+  g.translate(x,y);g.rotate(t*.15);
+  for(let i=0;i<14;i++){const L=(i%2?30:55)*k*(.8+.2*Math.sin(t*3+i));g.rotate(Math.PI*2/14);
+    const gr=g.createLinearGradient(0,0,L,0);gr.addColorStop(0,`rgba(255,230,150,${.9*lit})`);gr.addColorStop(1,'rgba(255,170,40,0)');
+    g.globalAlpha=1;g.fillStyle=gr;g.beginPath();g.moveTo(0,-1.6);g.lineTo(L,0);g.lineTo(0,1.6);g.fill()}
+  g.restore();
+}
+function snowflake(x,y,s,rot,a){
+  g.save();g.translate(x,y);g.rotate(rot);g.globalAlpha=a;g.strokeStyle='#9fdcff';g.lineWidth=1.1;g.shadowColor='#4fb8ff';g.shadowBlur=8;
+  g.beginPath();for(let i=0;i<6;i++){const c=Math.cos(i*Math.PI/3),d=Math.sin(i*Math.PI/3);g.moveTo(0,0);g.lineTo(c*s,d*s);
+    const bx=c*s*.55,by=d*s*.55,e=s*.3;g.moveTo(bx,by);g.lineTo(bx+Math.cos(i*Math.PI/3+.7)*e,by+Math.sin(i*Math.PI/3+.7)*e);
+    g.moveTo(bx,by);g.lineTo(bx+Math.cos(i*Math.PI/3-.7)*e,by+Math.sin(i*Math.PI/3-.7)*e)}
+  g.stroke();g.restore();
+}
+
+// Night scene (original artwork): sky, aurora, moon, snowy hills, pines and a small village
+const scene=document.createElement('canvas');scene.width=W*DPR;scene.height=H*DPR;
+const HOUSES=[[10,26,21,'#c0392b'],[42,22,17,'#2c3e5c'],[70,28,23,'#e08a2c'],[105,22,18,'#a93226'],[134,21,16,'#33506e']]; // x, w, h, colour
+const HB=276; // houses stand on this line
+(function buildScene(){
+  const x=scene.getContext('2d');x.scale(DPR,DPR);
+  const sk=x.createLinearGradient(0,0,0,H);sk.addColorStop(0,'#0b1430');sk.addColorStop(.55,'#16244a');sk.addColorStop(1,'#26375f');
+  x.fillStyle=sk;x.fillRect(0,0,W,H);
+  // stars
+  for(let i=0;i<90;i++){x.globalAlpha=.3+rnd()*.6;x.fillStyle='#e8f0ff';x.beginPath();x.arc(rnd()*W,rnd()*230,.5+rnd()*1.1,0,7);x.fill()}
+  x.globalAlpha=1;
+  // moon with soft halos and craters
+  const mx=64,my=56,mr=21; // moon in the upper-left corner
+  [[56,.06],[40,.1],[30,.16]].forEach(([r,a])=>{x.fillStyle=`rgba(255,244,200,${a})`;x.beginPath();x.arc(mx,my,r,0,7);x.fill()});
+  const mg=x.createRadialGradient(mx-6,my-6,2,mx,my,mr);mg.addColorStop(0,'#fffbe6');mg.addColorStop(1,'#f3e3a8');x.fillStyle=mg;x.beginPath();x.arc(mx,my,mr,0,7);x.fill();
+  x.fillStyle='rgba(214,192,130,.45)';[[-6,-4,4],[5,3,5],[-2,9,3],[8,-8,2.5]].forEach(([dx,dy,r])=>{x.beginPath();x.arc(mx+dx,my+dy,r,0,7);x.fill()});
+  // hills: far (blue-grey) and near (snow)
+  const hill=(y0,amp,ph,c)=>{x.fillStyle=c;x.beginPath();x.moveTo(0,H);for(let X=0;X<=W;X+=8)x.lineTo(X,y0+Math.sin(X/120+ph)*amp+Math.sin(X/47+ph*2)*amp*.35);x.lineTo(W,H);x.fill()};
+  hill(256,7,1.2,'#8fa3c8');
+  // little pines: stacked triangles with snow on each tier
+  const pine=(px,base,h,c)=>{const w=h*.42;for(let k=0;k<3;k++){const top=base-h+k*h*.25,bot=base-h*.42+k*h*.22,hw=w*(.55+k*.25);
+      x.fillStyle=c;x.beginPath();x.moveTo(px,top);x.lineTo(px+hw,bot);x.lineTo(px-hw,bot);x.fill();
+      x.fillStyle='rgba(245,250,255,.9)';x.beginPath();x.moveTo(px,top);x.lineTo(px+hw*.45,top+(bot-top)*.42);x.lineTo(px-hw*.45,top+(bot-top)*.42);x.fill()}
+    x.fillStyle='#4a3428';x.fillRect(px-1.2,base-h*.2,2.4,h*.2)};
+  [[175,259,14],[215,261,11],[520,258,13],[575,262,11],[640,259,14],[690,261,11]].forEach(([px,b,h])=>pine(px,b+2,h,'#3d5a80'));
+  hill(270,4,3.1,'#dde7f5');
+  // office tower (Täby): white block, blue glass column in the middle, two red balls on a mast
+  const BX=16,BW=112,BT=168,BB=HB; // left, width, top of facade, base
+  const wing=34,mid=BW-2*wing;
+  x.fillStyle='#c9d3e2';x.fillRect(BX+6,BT-16,BW-14,16);           // rooftop glass storey
+  x.fillStyle='#9fb3cf';for(let i=0;i<9;i++)x.fillRect(BX+9+i*11,BT-13,8,10);
+  x.fillStyle='#8c96a6';x.fillRect(BX+20,BT-24,12,8);x.fillRect(BX+44,BT-21,8,5); // rooftop plant rooms
+  x.fillStyle='#f4f8ff';x.fillRect(BX+4,BT-18,BW-10,3);              // snow on the roof
+  const fs=x.createLinearGradient(BX,0,BX+BW,0);fs.addColorStop(0,'#d9dee6');fs.addColorStop(.5,'#eef1f5');fs.addColorStop(1,'#c3cad6');
+  x.fillStyle=fs;x.fillRect(BX,BT,BW,BB-BT);                          // white facade
+  const gl=x.createLinearGradient(0,BT,0,BB);gl.addColorStop(0,'#7f9cc4');gl.addColorStop(1,'#56739f');
+  x.fillStyle=gl;x.fillRect(BX+wing,BT,mid,BB-BT);                     // blue glass column
+  x.fillStyle='#f4f8ff';x.fillRect(BX-1,BT-2,BW+2,3);
+  // windows: 7 rows; some lit warm yellow, the rest dark blue-grey
+  const rows=7,rh=(BB-BT-8)/rows;
+  for(let r=0;r<rows;r++)for(const [x0,n,w] of [[BX+4,3,8],[BX+wing+4,3,8],[BX+wing+mid+4,3,8]])for(let c=0;c<n;c++){
+    const lit=rnd()<.45,wx=x0+c*10.2,wy=BT+5+r*rh;
+    if(lit){x.save();x.shadowColor='#ffc94a';x.shadowBlur=6;x.fillStyle='#ffd98a';x.fillRect(wx,wy,w,rh*.58);x.restore()}
+    else{x.fillStyle='#4a5f80';x.fillRect(wx,wy,w,rh*.58)}
+  }
+  // mast with two red balls
+  const mxX=BX+BW-14;x.strokeStyle='#b8c0cc';x.lineWidth=2;x.beginPath();x.moveTo(mxX,BT-16);x.lineTo(mxX,BT-58);x.stroke();
+  [[mxX-7,BT-30,9.5],[mxX+3,BT-57,10.5]].forEach(([cx,cy,r])=>{
+    x.fillStyle='rgba(255,80,60,.18)';x.beginPath();x.arc(cx,cy,r+5,0,7);x.fill();
+    const rg=x.createRadialGradient(cx-r*.4,cy-r*.4,1,cx,cy,r);rg.addColorStop(0,'#ff8a6a');rg.addColorStop(.6,'#d8432c');rg.addColorStop(1,'#8e2214');
+    x.fillStyle=rg;x.beginPath();x.arc(cx,cy,r,0,7);x.fill();
+  });
+  x.fillStyle='rgba(255,255,255,.9)';x.fillRect(BX-4,BB-3,BW+8,4);      // snow drift at the base
+  [[6,276,16],[140,276,18],[163,276,15]].forEach(([px,b,h])=>pine(px,b,h,'#1f5b4a'));
+  // snowy foreground below the pond
+  const fg=x.createLinearGradient(0,276,0,H);fg.addColorStop(0,'#e9f0fa');fg.addColorStop(1,'#cbd8ec');x.fillStyle=fg;x.fillRect(0,276,W,H-276);
+  // the pond as a dark-blue lake in the snow, so the glowing tree reflects in it
+  const lk=x.createLinearGradient(0,276,0,312);lk.addColorStop(0,'#24406e');lk.addColorStop(1,'#4b6a9c');x.fillStyle=lk;
+  x.beginPath();x.moveTo(0,278);x.lineTo(W,278);x.lineTo(W,306);x.bezierCurveTo(600,316,240,316,0,306);x.fill();
+})();
+// Northern lights: curtains of light rays that sway; one gradient strip, drawn column by column
+const strip=document.createElement('canvas');strip.width=2;strip.height=128;
+(()=>{const x=strip.getContext('2d'),gr=x.createLinearGradient(0,128,0,0);
+  gr.addColorStop(0,'rgba(80,255,170,0)');gr.addColorStop(.08,'rgba(80,255,170,1)');gr.addColorStop(.35,'rgba(40,230,160,.75)');
+  gr.addColorStop(.7,'rgba(90,160,255,.35)');gr.addColorStop(1,'rgba(170,90,255,0)');x.fillStyle=gr;x.fillRect(0,0,2,128)})();
+function aurora(t,k){
+  if(k<=0)return;g.save();g.globalCompositeOperation='lighter';
+  for(const [base,amp,hh,int,sp] of [[80,17,78,.3,1],[58,12,52,.2,-.7]]){ // kept above the greeting
+    for(let X=0;X<W;X+=2.5){
+      const yb=base+amp*Math.sin(X/150+t*.25*sp)+9*Math.sin(X/53-t*.45*sp);
+      const h=hh*(.7+.3*Math.sin(X/41+t*.6*sp))*(.8+.2*Math.sin(X/13+t*1.7));
+      const fade=clamp((X-110)/160)*clamp((W-X)/60); // keep the moon corner clear
+      const a=k*int*fade*(.35+.65*(.5+.5*Math.sin(X/27+t*1.1*sp)));
+      if(a<.01)continue;g.globalAlpha=a;g.drawImage(strip,X-2,yb-h,6.5,h+10); // overlapping columns blend into a smooth curtain
+    }
+  }
+  g.restore();
+}
+const snowDots=Array.from({length:70},()=>({x:rnd()*W,y:rnd()*H,r:.8+rnd()*1.8,v:12+rnd()*20,w:rnd()*6.28}));
+
+function drawWord(xk,t,night){
+  og.globalCompositeOperation='source-over';og.clearRect(0,0,700,200);
+  LETTERS.forEach(([a,b],i)=>{const k=easeOut(clamp(xk*1.6-i*.05));const fest=i%2?[200,24,46]:[22,122,58];
+    og.fillStyle=rgb(mix(mix(NAVY,[225,238,255],night),fest,k));og.fillRect(a*2-6,0,(b-a)*2+14,200)});
+  og.globalCompositeOperation='destination-in';og.drawImage(word,0,0);
+  if(xk>0){og.globalCompositeOperation='source-atop';const x=((t*160)%1100)-200;const gr=og.createLinearGradient(x-60,0,x+60,0);
+    gr.addColorStop(0,'rgba(255,225,120,0)');gr.addColorStop(.5,`rgba(255,225,120,${.9*xk})`);gr.addColorStop(1,'rgba(255,225,120,0)');og.fillStyle=gr;og.fillRect(0,0,700,200)}
+  g.save();if(night>0){g.shadowColor=`rgba(0,0,0,${.35*night})`;g.shadowBlur=3}g.drawImage(off,0,0);g.restore();
+}
+
+// Greeting: glowing script with twinkling sparkles sampled from its letter shapes
+const GX=398, // centred between the office building (right edge ~132) and the tree (left edge ~663)
+      L1='Merry Christmas',L2='& Happy New Year';
+const F1='66px "Great Vibes", cursive',F2='48px "Great Vibes", cursive',Y1=166,Y2=222; // the greeting takes the name's place in the sky
+let sparks=[];
+function makeSparks(){const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  x.textAlign='center';x.fillStyle='#000';x.font=F1;x.fillText(L1,GX,Y1);x.font=F2;x.fillText(L2,GX,Y2);
+  const d=x.getImageData(0,0,W,H).data,pts=[];for(let y=100;y<250;y+=3)for(let xx=0;xx<W;xx+=3)if(d[(y*W+xx)*4+3]>200)pts.push([xx,y]);
+  for(let i=0;i<60&&pts.length;i++){const p=pts[Math.floor(rnd()*pts.length)];sparks.push({x:p[0],y:p[1],ph:rnd()*6.28,sp:2+rnd()*4,c:i%LS.length})}}
+function greeting(t,rev,on){
+  if(rev<=0)return;const edge=GX-330+680*rev;
+  g.save();g.beginPath();g.rect(0,95,edge,165);g.clip();
+  [[L1,F1,Y1],[L2,F2,Y2]].forEach(([txt,f,y],j)=>{g.font=f;g.textAlign='center';
+    const gr=g.createLinearGradient(GX-320,0,GX+320,0);const cols=['#ffffff','#ffffff','#ffffff','#ffffff','#ffffff']; // white only
+    const sh=(t*.18+j*.3)%1;cols.forEach((c,i)=>gr.addColorStop(clamp((i/4+sh)%1.0001),c));
+    g.globalAlpha=.5;g.fillStyle=gr;g.shadowColor='rgba(200,230,255,.9)';g.shadowBlur=18+6*Math.sin(t*3+j);g.fillText(txt,GX,y);
+    g.globalAlpha=1;g.shadowColor='rgba(255,255,255,.8)';g.shadowBlur=4;g.fillText(txt,GX,y)});
+  g.restore();
+  g.save();g.globalCompositeOperation='lighter';
+  sparks.forEach(p=>{if(p.x>edge)return;const k=Math.max(0,Math.sin(t*p.sp+p.ph));if(k<.3)return;dot(WHITE,p.x,p.y,7*k,on*k)});
+  g.restore();
+}
+
+function frame(t){
+  g.setTransform(DPR,0,0,DPR,0,0);g.globalCompositeOperation='source-over';g.globalAlpha=1;
+  const fall=seg(t,1,2.2),grow=easeInOut(seg(t,2.9,5.4))*(1-easeIn(seg(t,13.4,14.5)));
+  const night=easeInOut(seg(t,6,7.4))*(1-seg(t,13.6,14.6));NIGHT=night;
+  const fest=seg(t,4.6,5.6)*(1-seg(t,13.4,14.2)),lit=seg(t,5,5.6)*(1-seg(t,13.3,13.9));
+  // sky: white by day, deep night blue with faint stars by night
+  g.fillStyle='#fff';g.fillRect(0,0,W,H);
+  if(night>0){g.globalAlpha=night;g.drawImage(scene,0,0,W,H);g.globalAlpha=1;aurora(t,night);g.globalAlpha=night;
+    g.globalAlpha=1}
+  // pond, as in the original logo
+  g.drawImage(pond,0,256);
+  // snowflakes (night)
+  const sn=seg(t,5.2,6.4)*(1-seg(t,11.6,12.6));
+  const sd=night*.9;if(sd>0){g.fillStyle='#ffffff';snowDots.forEach(f=>{const y=(f.y+t*f.v)%H,x=f.x+Math.sin(t*.8+f.w)*8;g.globalAlpha=sd*.85;g.beginPath();g.arc(x,y,f.r,0,7);g.fill()});g.globalAlpha=1}
+  // the name fades away for the Christmas scene and comes back at the end
+  const wa=1-easeInOut(seg(t,5.8,6.6))*(1-seg(t,14.4,15)); // gone before night falls, back only after day returns
+  if(wa>0){g.save();g.globalAlpha=wa;drawWord(fest,t,night);g.restore()}
+  // drop icon: ghost when its copy falls, gone at night, back at the end
+  const ghost=t<1?1:t<13.8?Math.max(0,.25-seg(t,2.6,3.2)*.25):seg(t,14.2,15);
+  g.globalAlpha=ghost;g.drawImage(drop,710,0);g.globalAlpha=1;
+  if(t>=1&&t<2.22){const e=easeIn(fall),s=1-.6*fall;g.drawImage(drop,TX+13-65*s,e*(SURF-150),130*s,180*s)}
+  const sp=seg(t,2.2,3.2);
+  if(sp>0&&sp<1){g.fillStyle='#4fb3a0';drops.forEach(d=>{const r=d.v*sp;g.globalAlpha=1-sp;g.beginPath();g.arc(TX+Math.cos(d.a)*r,SURF-14+Math.sin(d.a)*r+90*sp*sp,2.6,0,7);g.fill()});g.globalAlpha=1}
+  for(let k=0;k<4;k++){const r=seg(t,2.25+k*.45,5.4+k*.5);if(r>0&&r<1){g.strokeStyle=night>.4?`rgba(110,200,255,${.8*(1-r)})`:`rgba(79,179,160,${.8*(1-r)})`;g.lineWidth=2;g.beginPath();g.ellipse(TX,SURF+4,20+100*r,4+10*r,0,0,7);g.stroke()}}
+  if(grow>0.001){
+    drawTree(t,grow,Math.max(lit,.35*grow),true);  // reflection in the water
+    drawTree(t,grow,Math.max(lit,.35*grow),false);
+    starFlare(t,grow,lit);
+    const rr=(t*.5)%1;g.strokeStyle=`rgba(110,200,255,${.55*(1-rr)*grow})`;g.lineWidth=1.5;g.beginPath();g.ellipse(TX,SURF+6,40+60*rr,5+6*rr,0,0,7);g.stroke();
+  }
+  greeting(t,easeOut(seg(t,7.4,9))*(1-seg(t,13.2,14)),seg(t,8.1,8.7)*(1-seg(t,13.2,13.8)));
+  g.globalAlpha=1;
+}
+
+let t=0,last=null,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+const tr=document.getElementById('t'),tv=document.getElementById('tv'),pb=document.getElementById('play');
+const show=()=>{frame(t);tr.value=t;tv.textContent=t.toFixed(1)+' s'};
+function loop(ts){if(playing){if(last!=null)t=(t+(ts-last)/1000)%T;last=ts;show()}else last=null;requestAnimationFrame(loop)}
+pb.addEventListener('click',()=>{playing=!playing;pb.textContent=playing?'Pause':'Play'});
+document.getElementById('replay').addEventListener('click',()=>{t=0;playing=true;pb.textContent='Pause';show()});
+tr.addEventListener('input',()=>{t=+tr.value;playing=false;pb.textContent='Play';show()});
+if(!playing){t=10;pb.textContent='Play'}
+Promise.all([...[word,drop,pond].map(i=>i.decode()),document.fonts.load(F1,L1).catch(()=>{}),document.fonts.load(F2,L2).catch(()=>{})]).then(()=>{makeSparks();show();requestAnimationFrame(loop)});
+}</script>
+</body></html>
